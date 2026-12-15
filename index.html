@@ -43,6 +43,11 @@ button.pt2{background:var(--pt2);border-color:var(--pt2)}
 .ftab .cx:active{background:rgba(0,0,0,.22)}
 #chips{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0;flex:1;touch-action:none}
 #chips::-webkit-scrollbar{display:none}
+#fbar{position:relative;flex:none;height:14px;margin:-4px 40px 0;touch-action:none}
+#fbar[hidden]{display:none}
+#fbar::before{content:"";position:absolute;left:0;right:0;top:4px;height:6px;border-radius:3px;background:#E5E5E3}
+#fthumb{position:absolute;top:0;height:14px;min-width:28px}
+#fthumb::before{content:"";position:absolute;left:0;right:0;top:4px;height:6px;border-radius:3px;background:var(--sub)}
 .chip{flex:none;padding:6px 11px;font-size:11.5px;border-radius:999px;background:#E5E5E3;border-color:#C6C6C4;user-select:none;-webkit-user-select:none}
 .chip.del{display:flex;align-items:center;gap:6px;border:1px dashed var(--sub);padding-left:6px;padding-right:5px;white-space:nowrap}
 .chip .grip{display:inline-flex;align-items:center;justify-content:center;width:20px;height:16px;border-radius:8px;color:var(--icon);font-size:14px;line-height:15px}
@@ -118,6 +123,7 @@ button.dim{color:var(--sub)}
 <div id="chips"></div>
 <button id="fedit" aria-label="편집"><svg class="pen" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><polygon points="10.6,2.2 13.8,5.4 6,13.2 2,14 2.8,10"/><path d="M2.8 10l3.2 3.2"/></g></svg><svg class="chk" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.6l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
+<div id="fbar" hidden><div id="fthumb"></div></div>
 <div class="row" id="fbk" hidden>
 <button id="fbak">백업 복사</button>
 <button id="fres">백업 복원</button>
@@ -469,6 +475,7 @@ function renderTabs(){
   box.scrollLeft=sl;
 }
 function renderFavs(){
+  requestAnimationFrame(syncBar);
   const box=$('chips');box.innerHTML='';
   $('fbk').hidden=!editing;
   $('fedit').classList.toggle('on',editing);$('fedit').setAttribute('aria-label',editing?'편집 완료':'편집');
@@ -536,6 +543,37 @@ function dragScroll(box){
   box.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
 }
 dragScroll($('chips'));dragScroll($('ftabs'));
+
+// 즐겨찾기 줄 아래 회색 스크롤바 (편집할 때 막대를 끌어서 넘기기)
+function syncBar(){
+  const bar=$('fbar'),th=$('fthumb'),box=$('chips');
+  bar.hidden=!editing;
+  if(!editing)return;
+  const sw=box.scrollWidth,cw=box.clientWidth,bw=bar.clientWidth;
+  if(sw<=cw+1||!bw){th.style.visibility='hidden';return}
+  th.style.visibility='visible';
+  const tw=Math.max(28,bw*cw/sw);
+  th.style.width=tw+'px';
+  th.style.left=(box.scrollLeft/(sw-cw))*(bw-tw)+'px';
+}
+(function(){
+  const bar=$('fbar'),th=$('fthumb'),box=$('chips');
+  let drag=false,sx=0,sl=0;
+  const m=()=>({sw:box.scrollWidth,cw:box.clientWidth,bw:bar.clientWidth,tw:th.offsetWidth});
+  bar.addEventListener('pointerdown',e=>{
+    const k=m();if(k.sw<=k.cw)return;
+    bar.setPointerCapture(e.pointerId);drag=true;
+    if(e.target!==th)box.scrollLeft=(e.clientX-bar.getBoundingClientRect().left-k.tw/2)/(k.bw-k.tw)*(k.sw-k.cw);
+    sx=e.clientX;sl=box.scrollLeft;e.preventDefault();
+  });
+  bar.addEventListener('pointermove',e=>{
+    if(!drag)return;const k=m();
+    box.scrollLeft=sl+(e.clientX-sx)*(k.sw-k.cw)/(k.bw-k.tw);
+  });
+  ['pointerup','pointercancel'].forEach(ev=>bar.addEventListener(ev,()=>{drag=false}));
+  box.addEventListener('scroll',syncBar);
+  window.addEventListener('resize',syncBar);
+})();
 
 // 입력칸 X 버튼
 function syncX(){
